@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsWindow: NSWindow?
     private var welcomeWindow: NSWindow?
     private static let welcomedKey = "hasSeenWelcome"
+    private static let dashboardFrameName = "WattsupDashboard"
     private let visibility = MenuBarVisibility()
     private let presence = AppPresence()
     private lazy var alerts = AlertCenter(settings: settings)
@@ -142,8 +143,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.title = "Wattsup"
             window.isReleasedWhenClosed = false
             window.contentView = NSHostingView(rootView: DashboardView(monitor: monitor, settings: settings, visibility: visibility))
-            window.setFrameAutosaveName("WattsupDashboard")
-            window.center()
+            // Reopens where it was left, on that display; centers the first time or when that display is gone
+            let restored = window.setFrameUsingName(Self.dashboardFrameName)
+            if !restored || !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(window.frame) }) { window.center() }
+            window.setFrameAutosaveName(Self.dashboardFrameName)
             dashboard = window
         }
         if let window = dashboard { presence.track(window) }

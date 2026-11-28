@@ -53,7 +53,7 @@ final class PowerMonitor {
         chargers = store.load()
         chargers.pruneTransient()
         healthPoints = healthStore.load()
-        sessions = sessionStore.load()
+        sessions = ChargingSession.coalesced(sessionStore.load())
         archive = historyStore.load(days: HistoryStore.keepDays)
         historyStore.prune()
     }
@@ -232,8 +232,8 @@ final class PowerMonitor {
 
     private func finishSession(_ session: ChargingSession) {
         sessionStore.append(session)
-        sessions.append(session)
-        latestReceipt = session
+        sessions = ChargingSession.coalesced(sessions + [session])
+        latestReceipt = sessions.last
         log.info("Charging session ended: \(session.summary)")
     }
 

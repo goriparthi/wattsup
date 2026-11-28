@@ -30,31 +30,74 @@ public struct ChargingSession: Codable, Equatable, Sendable, Identifiable {
     }
 }
 
+public extension ChargingSession {
+    /// Joins receipts on the same charger split by a short break, such as an app relaunch.
+    static func coalesced(_ sessions: [ChargingSession]) -> [ChargingSession] {
+        var out: [ChargingSession] = []
+        for s in sessions.sorted(by: { $0.start < $1.start }) {
+            guard var prev = out.last, prev.charger == s.charger,
+                  s.start.timeIntervalSince(prev.end) <= SessionTracker.reconnectGrace else { out.append(s); continue }
+            if prev.minutesTo80 == nil, prev.startPercent < 80 {
+                prev.minutesTo80 = s.minutesTo80.map { s.start.timeIntervalSince(prev.start) / 60 + $0 }
+                    ?? (s.startPercent >= 80 ? s.start.timeIntervalSince(prev.start) / 60 : nil)
+            }
+            prev.end = max(prev.end, s.end)
+            prev.endPercent = s.endPercent
+            prev.batteryWh += s.batteryWh
+            prev.wallWh += s.wallWh
+            prev.peakInputWatts = max(prev.peakInputWatts, s.peakInputWatts)
+            prev.limitedSeconds += s.limitedSeconds
+            out[out.count - 1] = prev
+        }
+        return out
+    }
+}
+
 /// Builds sessions from readings. Gaps over a minute, such as sleep, are not counted as charging.
 public struct SessionTracker: Sendable {
     private var open: ChargingSession?
-    private var last: PowerSnapshot?
+    /// Last reading on the open session's charger, and the first reading since it went away
+    private var lastOnCharger: PowerSnapshot?
+    private var awaySince: PowerSnapshot?
     public static let minimumSeconds: TimeInterval = 120
+    /// A break shorter than this is the same session: a dark wake briefly reads the charger at 5 V.
+    public static let reconnectGrace: TimeInterval = 10
 
     public init() {}
 
-    /// Feeds one reading; returns a finished session when the charger is unplugged or changed.
+    private static func fingerprint(_ s: PowerSnapshot) -> String? { s.isExternalPower ? s.adapter?.fingerprint : nil }
+
+    /// Feeds one reading; returns a finished session once the charger has been gone for the grace period.
     public mutating func update(_ s: PowerSnapshot, limited: Bool) -> ChargingSession? {
-        defer { last = s }
+        let fp = Self.fingerprint(s)
         var finished: ChargingSession?
-        let fp = s.isExternalPower ? s.adapter?.fingerprint : nil
-        if let current = open, fp != current.charger {
+        if let current = open {
+            if fp == current.charger {
+                awaySince = nil
+                extend(with: s, limited: limited)
+                return nil
+            }
+            let away = awaySince ?? s
+            awaySince = away
+            guard s.date.timeIntervalSince(away.date) >= Self.reconnectGrace else { return nil }
             finished = current.duration >= Self.minimumSeconds ? current : nil
             open = nil
         }
-        guard let fp, let adapter = s.adapter else { return finished }
-        if open == nil {
-            open = ChargingSession(start: s.date, end: s.date, charger: fp, chargerTitle: adapter.title,
-                                   startPercent: s.percent, endPercent: s.percent, batteryWh: 0, wallWh: 0,
-                                   peakInputWatts: s.inputWatts ?? 0, limitedSeconds: 0, minutesTo80: nil)
-            return finished
-        }
-        guard var session = open, let previous = last else { return finished }
+        guard let fp, let adapter = s.adapter else { awaySince = nil; return finished }
+        // The new charger has been there since the old one went away, so the session starts then
+        let first = awaySince.flatMap { Self.fingerprint($0) == fp ? $0 : nil } ?? s
+        awaySince = nil
+        open = ChargingSession(start: first.date, end: first.date, charger: fp, chargerTitle: adapter.title,
+                               startPercent: first.percent, endPercent: first.percent, batteryWh: 0, wallWh: 0,
+                               peakInputWatts: first.inputWatts ?? 0, limitedSeconds: 0, minutesTo80: nil)
+        lastOnCharger = first
+        if first.date != s.date { extend(with: s, limited: limited) }
+        return finished
+    }
+
+    private mutating func extend(with s: PowerSnapshot, limited: Bool) {
+        defer { lastOnCharger = s }
+        guard var session = open, let previous = lastOnCharger else { return }
         let dt = s.date.timeIntervalSince(previous.date)
         if dt > 0 && dt <= 60 {
             session.batteryWh += max(0, s.batteryWatts) * dt / 3600
@@ -68,7 +111,6 @@ public struct SessionTracker: Sendable {
             session.minutesTo80 = s.date.timeIntervalSince(session.start) / 60
         }
         open = session
-        return finished
     }
 
     /// The session in progress, for saving on quit.
