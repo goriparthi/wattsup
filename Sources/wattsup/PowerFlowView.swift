@@ -193,29 +193,40 @@ private struct FlowNodeBadge: View {
 
     var body: some View {
         let r = layout.radius
-        VStack(spacing: layout.large ? 6 : 3) {
-            ZStack {
-                // The ring, when present, takes the outer band so every node keeps the same footprint
-                let ringWidth: CGFloat = layout.large ? 5 : 3
-                let inset: CGFloat = ring == nil ? 0 : ringWidth + 3
-                Group {
-                    Circle().fill(Theme.surface)
-                    Circle().strokeBorder(active ? tint : Theme.hairline, lineWidth: 1.5)
-                }
-                .padding(inset)
-                if let ring {
-                    Circle().stroke(Theme.hairline, lineWidth: ringWidth).padding(ringWidth / 2)
-                    Circle()
-                        .trim(from: 0, to: ring)
-                        .stroke(tint, style: StrokeStyle(lineWidth: ringWidth, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                        .padding(ringWidth / 2)
-                }
-                Image(systemName: symbol)
-                    .font(.system(size: r * (ring == nil ? 0.62 : 0.52), weight: .medium))
-                    .foregroundStyle(active ? tint : Theme.secondaryText)
+        let spacing: CGFloat = layout.large ? 6 : 3
+        // Only the circle takes layout, so .position puts its center on the pipe; labels hang below
+        ZStack {
+            // The ring, when present, takes the outer band so every node keeps the same footprint
+            let ringWidth: CGFloat = layout.large ? 5 : 3
+            let inset: CGFloat = ring == nil ? 0 : ringWidth + 3
+            Group {
+                Circle().fill(Theme.surface)
+                Circle().strokeBorder(active ? tint : Theme.hairline, lineWidth: 1.5)
             }
-            .frame(width: r * 2, height: r * 2)
+            .padding(inset)
+            if let ring {
+                Circle().stroke(Theme.hairline, lineWidth: ringWidth).padding(ringWidth / 2)
+                Circle()
+                    .trim(from: 0, to: ring)
+                    .stroke(tint, style: StrokeStyle(lineWidth: ringWidth, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .padding(ringWidth / 2)
+            }
+            Image(systemName: symbol)
+                .font(.system(size: r * (ring == nil ? 0.62 : 0.52), weight: .medium))
+                .foregroundStyle(active ? tint : Theme.secondaryText)
+        }
+        .frame(width: r * 2, height: r * 2)
+        .overlay(alignment: .top) {
+            labels
+                .frame(width: layout.large ? 190 : 104)
+                .fixedSize()
+                .offset(y: r * 2 + spacing)
+        }
+    }
+
+    private var labels: some View {
+        VStack(spacing: layout.large ? 6 : 3) {
             Text(value)
                 .font((layout.large ? Font.title2 : .callout).weight(.semibold))
                 .monospacedDigit()
@@ -228,8 +239,6 @@ private struct FlowNodeBadge: View {
                 Text(detail).font(.caption.monospacedDigit()).foregroundStyle(Theme.secondaryText)
             }
         }
-        .frame(width: layout.large ? 190 : 104)
-        .offset(y: (layout.large ? 42 : 24))
     }
 }
 
