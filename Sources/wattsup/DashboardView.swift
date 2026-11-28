@@ -100,7 +100,6 @@ struct DashboardView: View {
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
-                    ReceiptsCard(sessions: monitor.sessions, names: { monitor.chargers.name(for: $0) })
                     ChargerHistoryCard(chargers: monitor.chargers.sorted,
                                        advice: PackAdvice(samples: monitor.archive, bricks: Brick.group(monitor.chargers.records)),
                                        current: s.adapter?.fingerprint,
@@ -108,6 +107,7 @@ struct DashboardView: View {
                                        rename: monitor.renameCharger,
                                        merge: monitor.mergeCharger,
                                        separate: monitor.separateCharger)
+                    ReceiptsCard(sessions: monitor.sessions, names: { monitor.chargers.name(for: $0) })
                     charts
                 }
                 .padding(20)
