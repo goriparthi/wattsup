@@ -50,7 +50,10 @@ public struct ChargerQuality: Equatable, Sendable {
 
     public init(adapter: AdapterInfo, samples: [PowerSample], dropouts: Int, thermallyLimitedSeconds: Int?) {
         let ceiling = adapter.ceilingWatts ?? 0
-        let ours = samples.filter { $0.isExternalPower && $0.adapterFingerprint == adapter.fingerprint && $0.busAmps > 0.05 }
+        let floor = Self.profileFloor(adapter)
+        let ours = samples.filter {
+            $0.isExternalPower && $0.adapterFingerprint == adapter.fingerprint && $0.busAmps > 0.05 && $0.busVolts >= floor
+        }
         var checks: [Check] = []
 
         // Voltage sag under load
@@ -103,6 +106,14 @@ public struct ChargerQuality: Equatable, Sendable {
                             value: hot ? "Throttled" : "No throttling",
                             detail: hot ? "macOS slowed charging because of heat" : "macOS has not slowed charging for heat"))
         self.checks = checks
+    }
+
+    /// Halfway down to the next lower profile; a reading below it is on another rail, such as the
+    /// 5 V start a charger runs at for a moment after plug in, not a sag on the negotiated one.
+    static func profileFloor(_ adapter: AdapterInfo) -> Double {
+        guard let nominal = adapter.negotiatedVolts, nominal > 0 else { return 0 }
+        let lower = adapter.profiles.map(\.volts).filter { $0 < nominal - 0.5 }.max() ?? 0
+        return (nominal + lower) / 2
     }
 
     static func median(_ v: [Double]) -> Double {

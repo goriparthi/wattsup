@@ -29,6 +29,25 @@ final class ChargerQualityTests: XCTestCase {
         XCTAssertEqual(q.checks.first { $0.name == "Cable resistance" }?.grade, .good)
     }
 
+    func testReadingsFromAnotherProfileDoNotCountAsCableLoss() throws {
+        let (adapter, good) = samples(ohms: 0.1)
+        // Plug in starts at 5 V and passes 9 V before 20 V, with current already flowing
+        let ramp = [(5.1, 2.0), (9.0, 2.1), (14.8, 1.9), (5.0, 1.8)].enumerated().map { i, p -> PowerSample in
+            var s = good[i]
+            s.busVolts = p.0
+            s.busAmps = p.1
+            return s
+        }
+        let q = ChargerQuality(adapter: adapter, samples: good + ramp, dropouts: 0, thermallyLimitedSeconds: 0)
+        XCTAssertEqual(try XCTUnwrap(q.resistanceOhms), 0.1, accuracy: 0.01)
+        XCTAssertEqual(q.checks.first { $0.name == "Cable resistance" }?.grade, .excellent)
+    }
+
+    func testProfileFloorSitsHalfwayToTheNextLowerProfile() {
+        let adapter = Fixture.snapshot(Fixture.charging()).adapter!
+        XCTAssertEqual(ChargerQuality.profileFloor(adapter), 17.5, accuracy: 1e-9)
+    }
+
     func testSagMeasuredUnderLoad() throws {
         let (adapter, s) = samples(ohms: 0.2)
         let q = ChargerQuality(adapter: adapter, samples: s, dropouts: 0, thermallyLimitedSeconds: 0)
