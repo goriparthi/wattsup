@@ -94,6 +94,7 @@ struct SettingsView: View {
             Section("General") {
                 Toggle("Open at login", isOn: Binding(get: { settings.launchesAtLogin },
                                                       set: { settings.setLaunchesAtLogin($0) }))
+                    .disabled(!AppSettings.isBundledApp)
                 if let error = settings.loginItemError {
                     Text(error).font(.caption).foregroundStyle(Theme.warning)
                 }

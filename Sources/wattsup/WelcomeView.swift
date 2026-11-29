@@ -48,6 +48,7 @@ struct WelcomeView: View {
             step(3, "Options") {
                 Toggle("Open Wattsup at login", isOn: Binding(get: { settings.launchesAtLogin },
                                                                set: { settings.setLaunchesAtLogin($0) }))
+                    .disabled(!AppSettings.isBundledApp)
                 Toggle("Notify me about charger problems and a hot battery", isOn: Binding(
                     get: { !settings.alerts.isEmpty },
                     set: { settings.alerts = $0 ? Set(AlertKind.allCases.filter(\.enabledByDefault)) : [] }))

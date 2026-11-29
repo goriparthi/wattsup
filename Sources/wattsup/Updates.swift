@@ -193,6 +193,8 @@ final class UpdateController {
 
     /// Looks hourly whether a day has passed, so sleep or a late launch never skips a check.
     func start() {
+        // A debug binary reports version 0.0.0, so a background check would always offer an update
+        guard AppSettings.isBundledApp else { return }
         let timer = Timer(timeInterval: 3600, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkIfDue() }
         }

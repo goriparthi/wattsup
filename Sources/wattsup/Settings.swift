@@ -57,6 +57,8 @@ final class AppSettings {
     /// Optional, in the local currency; zero or unset hides cost.
     var pricePerKWh: Double { didSet { defaults.set(pricePerKWh, forKey: Key.price) } }
 
+    /// A bare debug binary has no bundle; registering it makes macOS open it in Terminal at login.
+    static let isBundledApp = Bundle.main.bundleURL.pathExtension == "app"
     private(set) var launchesAtLogin = SMAppService.mainApp.status == .enabled
     private(set) var loginItemError: String?
 
@@ -99,6 +101,10 @@ final class AppSettings {
     }
 
     func setLaunchesAtLogin(_ enabled: Bool) {
+        guard Self.isBundledApp else {
+            loginItemError = "Only the installed Wattsup.app can open at login."
+            return
+        }
         do {
             if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             loginItemError = nil
