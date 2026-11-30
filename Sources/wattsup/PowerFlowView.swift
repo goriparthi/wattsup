@@ -7,6 +7,7 @@ struct PowerFlowView: View {
     let snapshot: PowerSnapshot
     var large = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.windowIsOnScreen) private var onScreen
     @State private var clock = AnimationClock()
     @Environment(\.demoFrame) private var demoFrame
 
@@ -23,7 +24,7 @@ struct PowerFlowView: View {
             let layout = Layout(size: geo.size, large: large, accessories: !s.peripherals.isEmpty)
             let links = links(layout)
             ZStack {
-                TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion)) { context in
+                TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion || !onScreen)) { context in
                     Canvas { ctx, _ in
                         clock.demo = demoFrame
                         clock.tick(context.date.timeIntervalSinceReferenceDate)

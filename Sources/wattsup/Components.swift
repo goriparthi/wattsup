@@ -336,12 +336,13 @@ struct SpinningFan: View {
     let rpm: Double
     var size: CGFloat = 26
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.windowIsOnScreen) private var onScreen
     @State private var clock = AnimationClock()
     @Environment(\.demoFrame) private var demoFrame
 
     var body: some View {
         let running = rpm > 50
-        TimelineView(.animation(minimumInterval: 1 / 60, paused: !running || reduceMotion)) { context in
+        TimelineView(.animation(minimumInterval: 1 / 60, paused: !running || reduceMotion || !onScreen)) { context in
             // Visual turns per second, scaled down from real rpm so it reads as speed, not blur
             let _ = { clock.demo = demoFrame; clock.tick(context.date.timeIntervalSinceReferenceDate) }()
             let angle = running ? clock.value("fan", speed: 0.4 + rpm / 2500) * 360 : 0

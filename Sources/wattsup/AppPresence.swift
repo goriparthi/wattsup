@@ -22,6 +22,9 @@ final class AppPresence: NSObject {
     }
 
     @objc private func windowWillClose(_ note: Notification) {
+        guard let closing = note.object as? NSWindow else { return }
+        NotificationCenter.default.removeObserver(self, name: NSWindow.willCloseNotification, object: closing)
+        windows.removeAll { $0 === closing }
         // Wait a beat: the closing window still counts as visible during this notification
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }

@@ -4,7 +4,7 @@ import WattsupCore
 
 /// Owns the status item, its popover and the dashboard window.
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let monitor = PowerMonitor()
     private let settings = AppSettings()
     private lazy var updates = UpdateController(settings: settings)
@@ -102,6 +102,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// A closed window would keep its view tree and animations running; drop it and rebuild on open.
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow else { return }
+        // Deferred: the welcome window closes from inside its own button action
+        DispatchQueue.main.async { window.contentView = nil }
+        if window === dashboard { dashboard = nil }
+        if window === settingsWindow { settingsWindow = nil }
+        if window === welcomeWindow { welcomeWindow = nil }
+    }
+
     func showWelcome() {
         popover.performClose(nil)
         if welcomeWindow == nil {
@@ -114,6 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.welcomeWindow?.close()
             })
             window.center()
+            window.delegate = self
             welcomeWindow = window
         }
         if let window = welcomeWindow { presence.track(window) }
@@ -128,6 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.isReleasedWhenClosed = false
             window.contentView = NSHostingView(rootView: SettingsView(monitor: monitor, settings: settings, updates: updates))
             window.center()
+            window.delegate = self
             settingsWindow = window
         }
         if let window = settingsWindow { presence.track(window) }
@@ -142,11 +154,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 backing: .buffered, defer: false)
             window.title = "Wattsup"
             window.isReleasedWhenClosed = false
-            window.contentView = NSHostingView(rootView: DashboardView(monitor: monitor, settings: settings, visibility: visibility))
+            let host = NSHostingView(rootView: DashboardView(monitor: monitor, settings: settings, visibility: visibility)
+                .tracksWindowVisibility())
+            // The window sets its own size; size constraints would re-measure the whole dashboard every frame
+            host.sizingOptions = []
+            window.contentView = host
             // Reopens where it was left, on that display; centers the first time or when that display is gone
             let restored = window.setFrameUsingName(Self.dashboardFrameName)
             if !restored || !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(window.frame) }) { window.center() }
             window.setFrameAutosaveName(Self.dashboardFrameName)
+            window.delegate = self
             dashboard = window
         }
         if let window = dashboard { presence.track(window) }
