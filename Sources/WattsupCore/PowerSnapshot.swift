@@ -7,6 +7,8 @@ public struct PDProfile: Identifiable, Equatable, Codable, Sendable {
     public var amps: Double
     public var watts: Double { volts * amps }
     public var id: Int { index }
+    /// USB PD 3.1 defines every fixed profile above 20 V as Extended Power Range.
+    public var isExtendedRange: Bool { volts > 20.0001 }
 
     public init(index: Int, volts: Double, amps: Double) {
         self.index = index
@@ -28,8 +30,19 @@ public struct AdapterInfo: Equatable, Sendable {
     /// Reported by Apple's own chargers; third party bricks leave it out.
     public var serial: String?
 
+    /// macOS lists only the standard PDOs in UsbHvcMenu, so an EPR profile in use (28 V and up)
+    /// has an index past the menu; it is then built from the negotiated voltage and current.
     public var activeProfile: PDProfile? {
-        profiles.first { $0.index == activeProfileIndex }
+        guard let index = activeProfileIndex else { return nil }
+        if let listed = profiles.first(where: { $0.index == index }) { return listed }
+        guard let v = negotiatedVolts, let a = negotiatedAmps, v > 0, a > 0 else { return nil }
+        return PDProfile(index: index, volts: v, amps: a)
+    }
+
+    /// True when the profile in use is missing from the menu macOS reports.
+    public var activeProfileIsUnlisted: Bool {
+        guard let index = activeProfileIndex, activeProfile != nil else { return false }
+        return !profiles.contains { $0.index == index }
     }
 
     public var bestProfile: PDProfile? {

@@ -254,25 +254,41 @@ enum Series {
 struct ProfileTable: View {
     let adapter: AdapterInfo
 
+    /// The menu macOS reports, plus the profile in use when it is an EPR one the menu leaves out.
+    private var rows: [PDProfile] {
+        guard adapter.activeProfileIsUnlisted, let active = adapter.activeProfile else { return adapter.profiles }
+        return adapter.profiles + [active]
+    }
+
     var body: some View {
-        Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 6) {
-            GridRow {
-                Text("Profile"); Text("Voltage"); Text("Current"); Text("Power")
-            }
-            .font(.caption)
-            .foregroundStyle(Theme.secondaryText)
-            ForEach(adapter.profiles) { p in
-                let active = p.index == adapter.activeProfileIndex
+        VStack(alignment: .leading, spacing: 6) {
+            Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 6) {
                 GridRow {
-                    Label(active ? "In use" : "PDO \(p.index + 1)",
-                          systemImage: active ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(active ? Theme.input : .secondary)
-                    Text(Units.volts(p.volts, digits: 1))
-                    Text(Units.amps(p.amps))
-                    Text(Units.watts(p.watts, digits: 0))
+                    Text("Profile"); Text("Voltage"); Text("Current"); Text("Power")
                 }
-                .font(.callout.monospacedDigit())
-                .fontWeight(active ? .semibold : .regular)
+                .font(.caption)
+                .foregroundStyle(Theme.secondaryText)
+                ForEach(rows) { p in
+                    let active = p.index == adapter.activeProfileIndex
+                    GridRow {
+                        Label(active ? "In use" : "PDO \(p.index + 1)",
+                              systemImage: active ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(active ? Theme.input : .secondary)
+                        Text(Units.volts(p.volts, digits: 1))
+                        Text(Units.amps(p.amps))
+                        Text(Units.watts(p.watts, digits: 0))
+                    }
+                    .font(.callout.monospacedDigit())
+                    .fontWeight(active ? .semibold : .regular)
+                }
+            }
+            if adapter.activeProfileIsUnlisted, let active = adapter.activeProfile {
+                Text(active.isExtendedRange
+                     ? "In use is an Extended Power Range profile (PD 3.1). macOS lists only the standard profiles, so this row shows what was negotiated."
+                     : "macOS does not list the profile in use, so this row shows what was negotiated.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

@@ -28,6 +28,35 @@ final class PowerSnapshotTests: XCTestCase {
         XCTAssertEqual(a.familyCode, -536854518)
     }
 
+    func testEPRProfileMissingFromMenuComesFromNegotiatedValues() throws {
+        // A 140 W brick on 28 V: macOS reports index 7 but lists only the four standard PDOs
+        var d = Fixture.charging()
+        d["AdapterDetails"] = [
+            "IsWireless": false, "AdapterVoltage": 28000, "Watts": 140, "Current": 5000, "UsbHvcHvcIndex": 7,
+            "UsbHvcMenu": [
+                ["Index": 0, "MaxCurrent": 3000, "MaxVoltage": 5000],
+                ["Index": 1, "MaxCurrent": 3000, "MaxVoltage": 9000],
+                ["Index": 2, "MaxCurrent": 3000, "MaxVoltage": 15000],
+                ["Index": 3, "MaxCurrent": 5000, "MaxVoltage": 20000],
+            ],
+        ] as [String: Any]
+        let a = try XCTUnwrap(Fixture.snapshot(d).adapter)
+        let active = try XCTUnwrap(a.activeProfile)
+        XCTAssertEqual(active.volts, 28)
+        XCTAssertEqual(active.watts, 140, accuracy: 0.001)
+        XCTAssertTrue(active.isExtendedRange)
+        XCTAssertTrue(a.activeProfileIsUnlisted)
+        XCTAssertEqual(a.profiles.count, 4, "the reported menu, and so the fingerprint, is unchanged")
+        let notes = ChargerAssessment.advisories(for: Fixture.snapshot(d), adapter: a, peakDemand: 0)
+        XCTAssertFalse(notes.contains { $0.contains("profile although") })
+    }
+
+    func testListedActiveProfileIsNotUnlisted() throws {
+        let a = try XCTUnwrap(Fixture.snapshot(Fixture.charging()).adapter)
+        XCTAssertFalse(a.activeProfileIsUnlisted)
+        XCTAssertFalse(try XCTUnwrap(a.activeProfile).isExtendedRange)
+    }
+
     func testRequestedPowerUsesCellCountAndCurrent() throws {
         let s = Fixture.snapshot(Fixture.charging())
         // 4.31 V per cell, 3 cells, 3.551 A
