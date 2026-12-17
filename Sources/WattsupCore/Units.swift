@@ -70,6 +70,18 @@ public enum Units {
         return "\(day.string(from: date)), \(clock)"
     }
 
+    /// A rough span for prose: "5 min ago", "18 h ago", "3 days ago", "6 weeks ago".
+    public static func ago(_ seconds: TimeInterval) -> String {
+        let minutes = max(1, Int(seconds / 60))
+        if minutes < 60 { return "\(minutes) min ago" }
+        let hours = minutes / 60
+        if hours < 48 { return "\(hours) h ago" }
+        let days = hours / 24
+        if days < 14 { return "\(days) days ago" }
+        if days < 70 { return "\(days / 7) weeks ago" }
+        return "\(days / 30) months ago"
+    }
+
     /// Compact form for the menu bar, e.g. "1:05".
     public static func clock(minutes: Int) -> String {
         String(format: "%d:%02d", minutes / 60, minutes % 60)

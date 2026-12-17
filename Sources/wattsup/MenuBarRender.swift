@@ -202,3 +202,28 @@ enum CardsRender {
         return ok ? 0 : 1
     }
 }
+
+/// `wattsup --render-hello <dir>`: the charger hello as if the connected charger just arrived,
+/// printed as text with its thumbnail saved, since the bare debug binary cannot post notifications.
+@MainActor
+enum HelloRender {
+    static func run(directory: String) -> Int32 {
+        let m = PowerMonitor()
+        m.refresh()
+        guard let s = m.snapshot, s.isExternalPower, let fp = s.adapter?.fingerprint else {
+            FileHandle.standardError.write(Data("plug in a charger first\n".utf8))
+            return 1
+        }
+        let record = m.chargers.record(for: fp)
+        let brick = record?.brick ?? fp
+        let previous = m.sessions.last { (m.chargers.record(for: $0.charger)?.brick ?? $0.charger) == brick }
+        let arrival = GreetingTracker.Arrival(snapshot: s, lastSeen: previous?.end, previous: record, connectedAt: s.date)
+        let hello = ChargerGreeting(arrival, log: m.chargers, sessions: m.sessions)
+        print(hello.title)
+        print(hello.subtitle)
+        print(hello.body)
+        guard let url = GreetingArt.write(hello, to: URL(fileURLWithPath: directory, isDirectory: true)) else { return 1 }
+        print("Thumbnail: \(url.path)")
+        return 0
+    }
+}

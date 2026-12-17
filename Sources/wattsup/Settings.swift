@@ -27,7 +27,7 @@ final class AppSettings {
     private enum Key {
         static let metrics = "menuBarMetrics", order = "menuBarOrder", icon = "menuBarIcon", colors = "menuBarColors"
         static let layout = "menuBarLayout", autoUpdate = "checksForUpdates", outlined = "menuBarOutlined"
-        static let alerts = "alerts", chargedLevel = "chargedAlertLevel", price = "electricityPricePerKWh"
+        static let alerts = "alerts", alertsOffered = "alertsOffered", chargedLevel = "chargedAlertLevel", price = "electricityPricePerKWh"
     }
     private let defaults: UserDefaults
 
@@ -74,8 +74,14 @@ final class AppSettings {
         outlined = defaults.object(forKey: Key.outlined) as? Bool ?? true
         layout = defaults.string(forKey: Key.layout).flatMap(MenuBarLayout.init) ?? .line
         checksForUpdates = defaults.object(forKey: Key.autoUpdate) as? Bool ?? true
-        alerts = (defaults.array(forKey: Key.alerts) as? [String]).map { Set($0.compactMap(AlertKind.init)) }
-            ?? Set(AlertKind.allCases.filter(\.enabledByDefault))
+        var savedAlerts = (defaults.array(forKey: Key.alerts) as? [String]).map { Set($0.compactMap(AlertKind.init)) }
+        if savedAlerts != nil {
+            // Kinds added since the list was saved join it at their default; observers do not run in init
+            savedAlerts?.formUnion(AlertKind.newDefaults(known: defaults.array(forKey: Key.alertsOffered) as? [String]))
+            defaults.set(savedAlerts!.map(\.rawValue).sorted(), forKey: Key.alerts)
+        }
+        defaults.set(AlertKind.allCases.map(\.rawValue), forKey: Key.alertsOffered)
+        alerts = savedAlerts ?? Set(AlertKind.allCases.filter(\.enabledByDefault))
         chargedAlertLevel = defaults.object(forKey: Key.chargedLevel) as? Int ?? 80
         pricePerKWh = defaults.double(forKey: Key.price)
     }

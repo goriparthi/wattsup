@@ -1,11 +1,12 @@
 import Foundation
 
 public enum AlertKind: String, CaseIterable, Codable, Sendable, Identifiable {
-    case cantKeepUp, cableCapped, batteryHot, chargedTo, unpluggedLow, chargingReceipt
+    case chargerHello, cantKeepUp, cableCapped, batteryHot, chargedTo, unpluggedLow, chargingReceipt
     public var id: String { rawValue }
 
     public var title: String {
         switch self {
+        case .chargerHello: return "Hello when a charger is plugged in"
         case .cantKeepUp: return "Charger can't keep up"
         case .cableCapped: return "Cable is limiting power"
         case .batteryHot: return "Battery is hot"
@@ -16,6 +17,15 @@ public enum AlertKind: String, CaseIterable, Codable, Sendable, Identifiable {
     }
 
     public var enabledByDefault: Bool { self != .chargedTo && self != .chargingReceipt }
+
+    /// Settings saved before the list of offered kinds was stored knew only these.
+    static let original: [AlertKind] = [.cantKeepUp, .cableCapped, .batteryHot, .chargedTo, .unpluggedLow, .chargingReceipt]
+
+    /// Kinds added since a saved alert list was written, which join it when on by default.
+    public static func newDefaults(known: [String]?) -> Set<AlertKind> {
+        let seen = Set(known?.compactMap(AlertKind.init) ?? original)
+        return Set(allCases.filter { !seen.contains($0) && $0.enabledByDefault })
+    }
 }
 
 public struct AlertEvent: Equatable, Sendable {

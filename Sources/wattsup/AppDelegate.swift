@@ -43,10 +43,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         monitor.onUpdate = { [weak self] in
             guard let self else { return }
             self.updateStatusItem()
+            self.alerts.greet(self.monitor.latestGreeting)
             self.alerts.evaluate(self.monitor.snapshot, self.monitor.assessment)
             self.alerts.receipt(self.monitor.latestReceipt,
                                 chargerName: self.monitor.chargers.name(for: self.monitor.latestReceipt?.charger))
         }
+        alerts.openDashboard = { [weak self] in self?.showDashboard() }
         alerts.start()
         monitor.start()
         observeSettings()

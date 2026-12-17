@@ -56,6 +56,8 @@ case "--render-cards":
 case "--render-dashboard":
     let file = CommandLine.arguments.dropFirst(2).first ?? "dist/dashboard.png"
     exit(MainActor.assumeIsolated { DashboardRender.run(file: file) })
+case "--render-hello":
+    exit(MainActor.assumeIsolated { HelloRender.run(directory: CommandLine.arguments.dropFirst(2).first ?? "dist/hello") })
 case "--diagnostics":
     Diagnostics.printReport()
 case "--help", "-h":

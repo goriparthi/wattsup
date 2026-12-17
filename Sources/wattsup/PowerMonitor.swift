@@ -24,6 +24,8 @@ final class PowerMonitor {
     /// Charging receipts, newest last, and the one just finished for an optional notification.
     private(set) var sessions: [ChargingSession] = []
     private(set) var latestReceipt: ChargingSession?
+    /// The hello for the charger just plugged in, for an optional notification.
+    private(set) var latestGreeting: ChargerGreeting?
 
     @ObservationIgnored var onUpdate: (() -> Void)?
     let energy = EnergyModeController()
@@ -44,6 +46,7 @@ final class PowerMonitor {
     @ObservationIgnored private let healthStore = HealthStore()
     @ObservationIgnored private let sessionStore = SessionStore()
     @ObservationIgnored private var tracker = SessionTracker()
+    @ObservationIgnored private var greeter = GreetingTracker()
     @ObservationIgnored private var lastWidget: WidgetSnapshot?
     private static let peripheralScanEvery = 3
     /// Starts due, so the first reading already includes attached devices
@@ -112,6 +115,12 @@ final class PowerMonitor {
                 if let first = archive.firstIndex(where: { $0.date >= cutoff }), first > 0 { archive.removeFirst(first) }
             }
             let a = ChargerAssessment(snapshot: s, history: history, known: chargers.records)
+            // Before the log takes this reading, so the hello still sees the previous visit
+            if let arrival = greeter.update(s, verdict: a.verdict, log: chargers) {
+                let hello = ChargerGreeting(arrival, log: chargers, sessions: sessions)
+                latestGreeting = hello
+                log.info("Charger hello: \(hello.isNew ? "new charger" : "returning charger"), \(hello.lines.count) facts")
+            }
             // Nothing is logged while the charger is still negotiating its real power profile
             if a.verdict != .negotiating { chargers.record(s, verdict: a.verdict.isSettled ? a.headline : nil) }
             recordHealth(s)

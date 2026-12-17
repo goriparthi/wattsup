@@ -116,6 +116,15 @@ charger (the median minute) and when busy (the 95th percentile), then names the 
 in your library whose limit covers the busy figure, plus the fastest one. It needs an hour of
 history on a charger first.
 
+## Charger hello
+
+When you plug in a charger, Wattsup waits for the negotiation to settle, then posts a notification:
+when that charger was last plugged in, time to full and the clock time it gets there, the profile
+it negotiated, how efficiently it is running, how many charges you have shared and the watt hours
+banked, how the last one went, and one standout fact such as being your most powerful charger. A
+new charger gets an introduction instead. Replugs within 2 minutes, and a charger already in when
+Wattsup starts, get no hello. Click it to open the dashboard; turn it off in Settings.
+
 ## Charging receipts
 
 Each time you charge for 2 minutes or more, Wattsup writes a receipt: the charger, start and end
