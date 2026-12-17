@@ -58,6 +58,10 @@ case "--render-dashboard":
     exit(MainActor.assumeIsolated { DashboardRender.run(file: file) })
 case "--render-hello":
     exit(MainActor.assumeIsolated { HelloRender.run(directory: CommandLine.arguments.dropFirst(2).first ?? "dist/hello") })
+case "--render-settings":
+    let args = Array(CommandLine.arguments.dropFirst(2))
+    let scroll = args.count > 1 ? Double(args[1]) ?? 0 : 0
+    exit(MainActor.assumeIsolated { SettingsRender.run(file: args.first ?? "dist/settings.png", scroll: scroll, blocked: args.contains("blocked")) })
 case "--diagnostics":
     Diagnostics.printReport()
 case "--help", "-h":

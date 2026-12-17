@@ -7,6 +7,7 @@ struct SettingsView: View {
     let monitor: PowerMonitor
     let settings: AppSettings
     let updates: UpdateController
+    let access: NotificationAccess
 
     var body: some View {
         Form {
@@ -52,19 +53,25 @@ struct SettingsView: View {
                     .foregroundStyle(Theme.secondaryText)
             }
             Section {
+                if access.isBlocked {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("macOS is not letting Wattsup post notifications", systemImage: "bell.slash")
+                            .foregroundStyle(Theme.warning)
+                        Text("None of these will appear until Wattsup is allowed in System Settings, Notifications. On a managed Mac, your administrator may control this.")
+                            .font(.caption)
+                            .foregroundStyle(Theme.secondaryText)
+                        Button("Open Notification Settings…", action: SystemSettings.openNotifications)
+                    }
+                }
+                // A toggle shares its row with nothing: beside a stepper the form drew it as a blank block
                 ForEach(AlertKind.allCases) { kind in
-                    HStack {
-                        Toggle(kind.title, isOn: Binding(
-                            get: { settings.alerts.contains(kind) },
-                            set: { on in if on { settings.alerts.insert(kind) } else { settings.alerts.remove(kind) } }))
-                        if kind == .chargedTo {
-                            Spacer()
-                            Stepper("\(settings.chargedAlertLevel)%", value: Binding(
-                                get: { settings.chargedAlertLevel }, set: { settings.chargedAlertLevel = $0 }),
-                                    in: 50...100, step: 5)
-                                .fixedSize()
-                                .disabled(!settings.alerts.contains(kind))
-                        }
+                    Toggle(kind.title, isOn: Binding(
+                        get: { settings.alerts.contains(kind) },
+                        set: { on in if on { settings.alerts.insert(kind) } else { settings.alerts.remove(kind) } }))
+                    if kind == .chargedTo && settings.alerts.contains(kind) {
+                        Stepper("Notify at \(settings.chargedAlertLevel)%", value: Binding(
+                            get: { settings.chargedAlertLevel }, set: { settings.chargedAlertLevel = $0 }),
+                                in: 50...100, step: 5)
                     }
                 }
             } header: {
@@ -117,6 +124,8 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        // The user may have changed it in System Settings since the last look
+        .onAppear { access.refresh() }
         .frame(width: 480)
         .frame(minHeight: 560)
     }

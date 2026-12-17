@@ -1,7 +1,7 @@
 import Foundation
 
-/// Spots a charger arriving: off power (or a different charger), then a settled reading. It keeps
-/// the charger's log entry as it was before this visit, so "last seen" means the previous one.
+/// Spots a charger arriving: a reading off power, then a settled one. Only a real unplug arms it,
+/// since a dark wake reads a plugged in charger at 5 V without ever going off power.
 public struct GreetingTracker: Sendable {
     public struct Arrival: Equatable, Sendable {
         public var snapshot: PowerSnapshot
@@ -18,14 +18,14 @@ public struct GreetingTracker: Sendable {
         }
     }
 
-    /// Back within this long is a replug or a dark wake, not a visit worth a hello.
-    public static let minimumAbsence: TimeInterval = 120
+    /// One hello per charger in this span, so a flaky cable dropping out does not chatter.
+    public static let repeatAfter: TimeInterval = 60
     /// How long to wait after settling for macOS's time to full before greeting without it.
     public static let estimateWait: TimeInterval = 20
 
     private var armed = false
-    private var lastSettled: String?
     private var pending: Arrival?
+    private var greeted: [String: Date] = [:]
 
     public init() {}
 
@@ -45,18 +45,18 @@ public struct GreetingTracker: Sendable {
                 || s.date.timeIntervalSince(p.connectedAt) >= Self.estimateWait
             guard ready else { return nil }
             pending = nil
+            greeted[fp] = s.date
             p.snapshot = s
             return p
         }
 
-        // At launch the charger was already in: remember it, say nothing
-        guard armed || (lastSettled != nil && lastSettled != fp) else { lastSettled = fp; return nil }
+        // At launch the charger was already in, so nothing arrived
+        guard armed else { return nil }
         armed = false
-        lastSettled = fp
+        if let last = greeted[fp], s.date.timeIntervalSince(last) < Self.repeatAfter { return nil }
         let brick = log.record(for: fp)?.brick
         let members = log.records.filter { $0.fingerprint == fp || (brick != nil && $0.brick == brick) }
         let latest = members.max { $0.lastSeen < $1.lastSeen }
-        if let seen = latest?.lastSeen, s.date.timeIntervalSince(seen) < Self.minimumAbsence { return nil }
         pending = Arrival(snapshot: s, lastSeen: latest?.lastSeen, previous: log.record(for: fp) ?? latest,
                           connectedAt: s.date)
         return update(s, verdict: verdict, log: log)
@@ -88,8 +88,13 @@ public struct ChargerGreeting: Equatable, Sendable {
 
         if let seen = a.lastSeen {
             let away = s.date.timeIntervalSince(seen)
-            title = away >= 14 * 86400 ? "Long time no see, \(name)" : "Welcome back, \(name)"
-            subtitle = "Last plugged in \(Units.seen(seen, now: s.date, calendar: calendar, locale: locale)), \(Units.ago(away))"
+            if away < 600 {
+                title = "Back already, \(name)"
+                subtitle = "Unplugged for " + (away < 60 ? "\(max(1, Int(away))) s" : Units.duration(minutes: Int(away / 60)))
+            } else {
+                title = away >= 14 * 86400 ? "Long time no see, \(name)" : "Welcome back, \(name)"
+                subtitle = "Last plugged in \(Units.seen(seen, now: s.date, calendar: calendar, locale: locale)), \(Units.ago(away))"
+            }
         } else {
             title = "Nice to meet you, \(name)"
             subtitle = "First time Wattsup has seen this charger"

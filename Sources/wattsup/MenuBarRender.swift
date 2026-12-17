@@ -227,3 +227,43 @@ enum HelloRender {
         return 0
     }
 }
+
+/// `wattsup --render-settings <file> [y] [blocked]`: Settings drawn offscreen and scrolled to `y`,
+/// since its AppKit backed controls do not draw through ImageRenderer.
+@MainActor
+enum SettingsRender {
+    static func run(file: String, scroll: CGFloat, blocked: Bool) -> Int32 {
+        let monitor = PowerMonitor()
+        let settings = AppSettings()
+        monitor.refresh()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 900),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: .darkAqua)
+        let host = NSHostingView(rootView: SettingsView(monitor: monitor, settings: settings,
+                                                        updates: UpdateController(settings: settings),
+                                                        access: NotificationAccess(blocked: blocked)))
+        window.contentView = host
+        window.orderBack(nil)
+        RunLoop.main.run(until: Date().addingTimeInterval(1))
+        if let scroller = host.firstDescendant(of: NSScrollView.self) {
+            scroller.contentView.scroll(to: NSPoint(x: 0, y: scroll))
+            RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        }
+        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return 1 }
+        host.cacheDisplay(in: host.bounds, to: rep)
+        guard let png = rep.representation(using: .png, properties: [:]),
+              (try? png.write(to: URL(fileURLWithPath: file))) != nil else { return 1 }
+        print("Rendered \(file)")
+        return 0
+    }
+}
+
+extension NSView {
+    func firstDescendant<T: NSView>(of type: T.Type) -> T? {
+        for v in subviews {
+            if let t = v as? T { return t }
+            if let t = v.firstDescendant(of: type) { return t }
+        }
+        return nil
+    }
+}

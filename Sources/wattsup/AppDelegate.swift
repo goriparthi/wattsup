@@ -139,7 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                                   styleMask: [.titled, .closable], backing: .buffered, defer: false)
             window.title = "Wattsup Settings"
             window.isReleasedWhenClosed = false
-            window.contentView = NSHostingView(rootView: SettingsView(monitor: monitor, settings: settings, updates: updates))
+            window.contentView = NSHostingView(rootView: SettingsView(monitor: monitor, settings: settings, updates: updates, access: alerts.access))
             window.center()
             window.delegate = self
             settingsWindow = window

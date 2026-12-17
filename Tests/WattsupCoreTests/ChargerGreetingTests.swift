@@ -41,11 +41,26 @@ final class ChargerGreetingTests: XCTestCase {
         XCTAssertNil(t.update(snap(at: 86_412), verdict: .measuring, log: l), "once per arrival")
     }
 
-    func testShortReplugIsNotAVisit() {
+    func testQuickReplugIsGreetedButAFlakyCableIsNot() {
         var t = GreetingTracker()
         let l = log(seen: 1000)
-        _ = t.update(snap(Fixture.discharging(), at: 1005), verdict: .unplugged, log: l)
-        XCTAssertNil(t.update(snap(at: 1010), verdict: .measuring, log: l))
+        _ = t.update(snap(Fixture.discharging(), at: 1002), verdict: .unplugged, log: l)
+        let a = t.update(snap(at: 1004), verdict: .measuring, log: l)
+        XCTAssertNotNil(a, "a deliberate replug is a plug in")
+        XCTAssertEqual(ChargerGreeting(a!, log: l, sessions: []).subtitle, "Unplugged for 4 s")
+        _ = t.update(snap(Fixture.discharging(), at: 1010), verdict: .unplugged, log: l)
+        XCTAssertNil(t.update(snap(at: 1012), verdict: .measuring, log: l), "one hello a minute per charger")
+    }
+
+    func testDarkWakeAtFiveVoltsWithoutUnplugIsQuiet() {
+        var t = GreetingTracker()
+        var fiveVolt = Fixture.charging()
+        var adapter = Fixture.adapter45
+        adapter["AdapterVoltage"] = 5000; adapter["Current"] = 3000; adapter["UsbHvcHvcIndex"] = 0
+        fiveVolt["AdapterDetails"] = adapter
+        XCTAssertNil(t.update(snap(at: 0), verdict: .headroom, log: log(seen: nil)))
+        XCTAssertNil(t.update(snap(fiveVolt, at: 2), verdict: .measuring, log: log(seen: nil)))
+        XCTAssertNil(t.update(snap(at: 40), verdict: .measuring, log: log(seen: nil)))
     }
 
     func testHoldsForTimeToFullButNotForever() {

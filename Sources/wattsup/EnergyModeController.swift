@@ -83,6 +83,10 @@ enum SystemSettings {
         open("x-apple.systempreferences:com.apple.ControlCenter-Settings.extension")
     }
 
+    static func openNotifications() {
+        open("x-apple.systempreferences:com.apple.Notifications-Settings.extension")
+    }
+
     static func openBattery() {
         open("x-apple.systempreferences:com.apple.Battery-Settings.extension")
     }

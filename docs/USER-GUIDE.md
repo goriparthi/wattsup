@@ -122,8 +122,10 @@ When you plug in a charger, Wattsup waits for the negotiation to settle, then po
 when that charger was last plugged in, time to full and the clock time it gets there, the profile
 it negotiated, how efficiently it is running, how many charges you have shared and the watt hours
 banked, how the last one went, and one standout fact such as being your most powerful charger. A
-new charger gets an introduction instead. Replugs within 2 minutes, and a charger already in when
-Wattsup starts, get no hello. Click it to open the dashboard; turn it off in Settings.
+new charger gets an introduction instead, and a quick replug gets a shorter "back already". A
+charger already in when Wattsup starts gets no hello, and one charger gets at most one a minute,
+so a flaky cable does not chatter. Click it to open the dashboard; turn it off in Settings. If
+macOS blocks Wattsup's notifications, Settings says so above the list.
 
 ## Charging receipts
 

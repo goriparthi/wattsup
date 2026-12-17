@@ -1,4 +1,5 @@
 import AppKit
+import Observation
 import UserNotifications
 import WattsupCore
 
@@ -11,6 +12,7 @@ final class AlertCenter {
     private let canNotify = Bundle.main.bundleIdentifier != nil
 
     private let router = NotificationRouter()
+    let access = NotificationAccess()
 
     init(settings: AppSettings) {
         self.settings = settings
@@ -27,9 +29,10 @@ final class AlertCenter {
         guard canNotify else { return }
         UNUserNotificationCenter.current().delegate = router
         guard !settings.alerts.isEmpty else { return }
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, error in
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { [access] granted, error in
             if let error { log.error("Notification permission failed: \(error.localizedDescription)") }
             log.info("Notifications \(granted ? "allowed" : "not allowed")")
+            DispatchQueue.main.async { access.refresh() }
         }
     }
 
@@ -87,6 +90,23 @@ final class AlertCenter {
             UNUserNotificationCenter.current().add(request) { error in
                 if let error { log.error("Could not post notification: \(error.localizedDescription)") }
             }
+        }
+    }
+}
+
+/// Whether macOS lets Wattsup post, so Settings can say so instead of failing silently.
+@MainActor @Observable
+final class NotificationAccess {
+    private(set) var isBlocked: Bool
+
+    /// `blocked` presets the state for offscreen renders, where macOS cannot be asked.
+    init(blocked: Bool = false) { isBlocked = blocked }
+
+    func refresh() {
+        guard Bundle.main.bundleIdentifier != nil else { return }
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+            let blocked = settings.authorizationStatus == .denied
+            DispatchQueue.main.async { self.isBlocked = blocked }
         }
     }
 }
